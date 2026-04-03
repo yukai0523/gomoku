@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>五子棋強製修復終極版</title>
+    <style>
+        body { background: #2c3e50; color: white; text-align: center; margin: 0; padding: 10px; font-family: sans-serif; }
+        #chess { background: #dcb35c; border: 3px solid #5d4037; display: block; margin: 0 auto; max-width: 95vw; height: auto; cursor: pointer; }
+        .controls { margin-top: 15px; }
+        button { padding: 15px 30px; font-size: 18px; background: #27ae60; color: white; border: none; border-radius: 10px; font-weight: bold; }
+        #msg { margin: 10px; font-size: 18px; color: #f1c40f; }
+    </style>
+</head>
+<body>
+
+    <h2>五子棋：普通難度</h2>
+    <div id="msg">請點擊下方按鈕開始</div>
+    
+    <canvas id="chess" width="450" height="450"></canvas>
+    
+    <div class="controls">
+        <button onclick="mainStart()">點擊開始遊戲</button>
+    </div>
+
+<script>
+    var canvas = document.getElementById('chess');
+    var ctx = canvas.getContext('2d');
+    var board = [];
+    var isOver = true;
+    var winPath = [];
+
+    // 強制畫出背景
+    ctx.fillStyle = "#dcb35c";
+    ctx.fillRect(0, 0, 450, 450);
+
+    function mainStart() {
+        // 1. 初始化數據
+        board = [];
+        for (var i = 0; i < 15; i++) {
+            board[i] = [];
+            for (var j = 0; j < 15; j++) board[i][j] = 0;
+        }
+        isOver = false;
+        winPath = [];
+        
+        // 2. 繪製棋盤線
+        drawGrid();
+        document.getElementById('msg').innerHTML = "你的回合 (黑棋)";
+    }
+
+    function drawGrid() {
+        ctx.clearRect(0, 0, 450, 450);
+        ctx.fillStyle = "#dcb35c";
+        ctx.fillRect(0, 0, 450, 450);
+        ctx.strokeStyle = "#5d4037";
+        ctx.lineWidth = 1;
+        for (var i = 0; i < 15; i++) {
+            ctx.beginPath();
+            ctx.moveTo(30, 30 + i * 28); ctx.lineTo(420, 30 + i * 28); ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(30 + i * 28, 30); ctx.lineTo(30 + i * 28, 420); ctx.stroke();
+        }
+    }
+
+    function drawPiece(i, j, color) {
+        ctx.beginPath();
+        ctx.arc(30 + i * 28, 30 + j * 28, 12, 0, 2 * Math.PI);
+        ctx.fillStyle = color;
+        ctx.fill();
+        if (color === "white") { ctx.strokeStyle = "black"; ctx.stroke(); }
+    }
+
+    canvas.onclick = function(e) {
+        if (isOver) return;
+        var rect = canvas.getBoundingClientRect();
+        var scale = 450 / rect.width;
+        var i = Math.round(((e.clientX - rect.left) * scale - 30) / 28);
+        var j = Math.round(((e.clientY - rect.top) * scale - 30) / 28);
+
+        if (i >= 0 && i < 15 && j >= 0 && j < 15 && board[i][j] == 0) {
+            board[i][j] = 1;
+            drawPiece(i, j, "black");
+            if (checkWin(i, j, 1)) {
+                showWin("恭喜你贏了！");
+            } else {
+                document.getElementById('msg').innerHTML = "電腦思考中...";
+                setTimeout(aiMove, 400);
+            }
+        }
+    };
+
+    function aiMove() {
+        if (isOver) return;
+        var best = -1, mx = 7, my = 7;
+        for (var i = 0; i < 15; i++) {
+            for (var j = 0; j < 15; j++) {
+                if (board[i][j] == 0) {
+                    var s = getScore(i, j, 1) + getScore(i, j, 2) * 1.1;
+                    if (s > best) { best = s; mx = i; my = j; }
+                }
+            }
+        }
+        board[mx][my] = 2;
+        drawPiece(mx, my, "white");
+        if (checkWin(mx, my, 2)) showWin("電腦獲勝！");
+        else document.getElementById('msg').innerHTML = "你的回合 (黑棋)";
+    }
+
+    function getScore(x, y, color) {
+        var total = 0;
+        var dirs = [[1,0], [0,1], [1,1], [1,-1]];
+        for (var d = 0; d < 4; d++) {
+            var count = 0;
+            for (var s = -1; s <= 1; s += 2) {
+                for (var step = 1; step < 5; step++) {
+                    var tx = x + dirs[d][0] * step * s;
+                    var ty = y + dirs[d][1] * step * s;
+                    if (tx>=0 && tx<15 && ty>=0 && ty<15 && board[tx][ty]==color) count++;
+                    else break;
+                }
+            }
+            total += Math.pow(10, count);
+        }
+        return total;
+    }
+
+    function checkWin(x, y, c) {
+        var dirs = [[1,0], [0,1], [1,1], [1,-1]];
+        for (var d = 0; d < 4; d++) {
+            var path = [{x:x, y:y}];
+            for (var s = -1; s <= 1; s += 2) {
+                var tx = x + dirs[d][0] * s, ty = y + dirs[d][1] * s;
+                while(tx>=0 && tx<15 && ty>=0 && ty<15 && board[tx][ty]==c) {
+                    path.push({x:tx, y:ty});
+                    tx += dirs[d][0] * s; ty += dirs[d][1] * s;
+                }
+            }
+            if (path.length >= 5) { winPath = path; return true; }
+        }
+        return false;
+    }
+
+    function showWin(t) {
+        isOver = true;
+        document.getElementById('msg').innerHTML = t;
+        ctx.strokeStyle = "red";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(30 + winPath[0].x * 28, 30 + winPath[0].y * 28);
+        for(var i=1; i<winPath.length; i++) ctx.lineTo(30 + winPath[i].x * 28, 30 + winPath[i].y * 28);
+        ctx.stroke();
+    }
+</script>
+</body>
+</html>
